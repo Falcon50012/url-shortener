@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>URL Shortener</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #0f1117;
+      --surface:  #1a1d27;
+      --border:   #2a2d3a;
+      --accent:   #6c63ff;
+      --accent2:  #a78bfa;
+      --text:     #e2e8f0;
+      --muted:    #64748b;
+      --success:  #22c55e;
+      --danger:   #ef4444;
+      --radius:   12px;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 40px 16px 60px;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 36px;
+    }
+    header h1 {
+      font-size: 2.2rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    header p { color: var(--muted); margin-top: 6px; font-size: 0.95rem; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 28px;
+      width: 100%;
+      max-width: 640px;
+      margin-bottom: 20px;
+    }
+    .card h2 { font-size: 1.1rem; margin-bottom: 18px; font-weight: 600; }
+
+    label { display: block; font-size: 0.82rem; color: var(--muted); margin-bottom: 5px; }
+
+    input[type="text"], input[type="url"] {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-size: 0.95rem;
+      padding: 10px 14px;
+      outline: none;
+      transition: border-color .2s;
+      margin-bottom: 14px;
+    }
+    input:focus { border-color: var(--accent); }
+
+    button {
+      width: 100%;
+      padding: 11px;
+      border: none;
+      border-radius: 8px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity .2s;
+    }
+    button:hover { opacity: .85; }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+
+    .result {
+      display: none;
+      margin-top: 18px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+    }
+    .result.show { display: block; }
+    .result-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .result-row a {
+      color: var(--accent2);
+      text-decoration: none;
+      font-weight: 600;
+      word-break: break-all;
+      flex: 1;
+    }
+    .result-row a:hover { text-decoration: underline; }
+    .copy-btn {
+      width: auto;
+      padding: 6px 14px;
+      font-size: 0.82rem;
+      background: var(--border);
+      flex-shrink: 0;
+    }
+    .copy-btn.copied { background: var(--success); }
+
+    .error-msg {
+      display: none;
+      margin-top: 14px;
+      color: var(--danger);
+      font-size: 0.88rem;
+    }
+    .error-msg.show { display: block; }
+
+    .analytics-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-top: 18px;
+    }
+    @media(max-width: 540px) { .analytics-grid { grid-template-columns: 1fr; } }
+
+    .stat-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px 18px;
+    }
+    .stat-box .stat-label { font-size: 0.78rem; color: var(--muted); margin-bottom: 4px; }
+    .stat-box .stat-val { font-size: 1.6rem; font-weight: 700; color: var(--accent2); }
+
+    .section-title {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin: 18px 0 8px;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+    th {
+      text-align: left;
+      color: var(--muted);
+      font-weight: 500;
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    td {
+      padding: 7px 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    tr:last-child td { border-bottom: none; }
+
+    .bar-wrap { display: flex; align-items: center; gap: 8px; }
+    .bar { height: 8px; border-radius: 4px; background: var(--accent); min-width: 4px; }
+    .bar-count { color: var(--muted); font-size: 0.82rem; white-space: nowrap; }
+
+    .original-url {
+      margin-top: 8px;
+      font-size: 0.82rem;
+      color: var(--muted);
+      word-break: break-all;
+    }
+    .original-url a { color: var(--accent2); text-decoration: none; }
+    .original-url a:hover { text-decoration: underline; }
+
+    .spinner {
+      display: none;
+      margin-top: 14px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+    .spinner.show { display: block; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>URL Shortener</h1>
+  <p>Создавайте короткие ссылки и смотрите аналитику переходов</p>
+</header>
+
+<div class="card">
+  <h2>Сократить ссылку</h2>
+
+  <label for="longUrl">Стандартный URL</label>
+  <input id="longUrl" type="url" placeholder="https://example.com/very/long/path" />
+
+  <label for="alias">Кастомный псевдоним (необязательно)</label>
+  <input id="alias" type="text" placeholder="my-link" />
+
+  <button id="shortenBtn" onclick="shorten()">Сократить</button>
+
+  <div class="error-msg" id="shortenError"></div>
+
+  <div class="result" id="shortenResult">
+    <div class="result-row">
+      <a id="shortLink" href="#" target="_blank"></a>
+      <button class="copy-btn" id="copyBtn" onclick="copyLink()">Копировать</button>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Аналитика</h2>
+
+  <label for="analyticsCode">Короткий код или полный short URL</label>
+  <input id="analyticsCode" type="text" placeholder="abc1234" />
+
+  <button id="analyticsBtn" onclick="loadAnalytics()">Посмотреть аналитику</button>
+
+  <div class="error-msg" id="analyticsError"></div>
+  <div class="spinner" id="analyticsSpinner">Загружаем данные…</div>
+
+  <div id="analyticsResult" style="display:none">
+    <div class="analytics-grid">
+      <div class="stat-box">
+        <div class="stat-label">Всего переходов</div>
+        <div class="stat-val" id="totalClicks">0</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Уникальных User-Agents</div>
+        <div class="stat-val" id="totalAgents">0</div>
+      </div>
+    </div>
+
+    <div class="original-url">Оригинал: <a id="origLink" href="#" target="_blank"></a></div>
+
+    <div class="section-title">Переходы по дням (последние 30)</div>
+    <table>
+      <thead><tr><th>Дата</th><th style="width:55%">Переходы</th></tr></thead>
+      <tbody id="dayTable"></tbody>
+    </table>
+
+    <div class="section-title">Переходы по месяцам</div>
+    <table>
+      <thead><tr><th>Месяц</th><th style="width:55%">Переходы</th></tr></thead>
+      <tbody id="monthTable"></tbody>
+    </table>
+
+    <div class="section-title">Топ User-Agents</div>
+    <table>
+      <thead><tr><th>User-Agent</th><th>Кол-во</th></tr></thead>
+      <tbody id="uaTable"></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+  function setError(id, msg) {
+    const el = document.getElementById(id);
+    el.textContent = msg;
+    el.classList.toggle('show', !!msg);
+  }
+
+  function extractCode(input) {
+    const m = input.match(/\/s\/([^/?#]+)/);
+    return m ? m[1] : input.trim();
+  }
+
+  async function shorten() {
+    const url   = document.getElementById('longUrl').value.trim();
+    const alias = document.getElementById('alias').value.trim();
+
+    setError('shortenError', '');
+    document.getElementById('shortenResult').classList.remove('show');
+
+    if (!url) { setError('shortenError', 'Введите URL'); return; }
+
+    const btn = document.getElementById('shortenBtn');
+    btn.disabled = true;
+    btn.textContent = 'Сокращаем…';
+
+    try {
+      const body = { url };
+      if (alias) body.alias = alias;
+
+      const res = await fetch('/shorten', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        setError('shortenError', data.error || 'Неизвестная ошибка');
+        return;
+      }
+
+      const link = document.getElementById('shortLink');
+      link.href = data.short_url;
+      link.textContent = data.short_url;
+      document.getElementById('shortenResult').classList.add('show');
+      document.getElementById('copyBtn').textContent = 'Копировать';
+      document.getElementById('copyBtn').classList.remove('copied');
+    } catch (e) {
+      setError('shortenError', 'Ошибка сети: ' + e.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Сократить';
+    }
+  }
+
+  function copyLink() {
+    const url = document.getElementById('shortLink').href;
+    navigator.clipboard.writeText(url).then(() => {
+      const btn = document.getElementById('copyBtn');
+      btn.textContent = '✓ Скопировано';
+      btn.classList.add('copied');
+      setTimeout(() => { btn.textContent = 'Копировать'; btn.classList.remove('copied'); }, 2000);
+    });
+  }
+
+  async function loadAnalytics() {
+    const raw  = document.getElementById('analyticsCode').value.trim();
+    const code = extractCode(raw);
+    setError('analyticsError', '');
+    document.getElementById('analyticsResult').style.display = 'none';
+    document.getElementById('analyticsSpinner').classList.remove('show');
+
+    if (!code) { setError('analyticsError', 'Введите короткий код или URL'); return; }
+
+    const btn = document.getElementById('analyticsBtn');
+    btn.disabled = true;
+    document.getElementById('analyticsSpinner').classList.add('show');
+
+    try {
+      const res  = await fetch(`/analytics/${encodeURIComponent(code)}`);
+      const data = await res.json();
+
+      if (!res.ok) {
+        setError('analyticsError', data.error || 'Неизвестная ошибка');
+        return;
+      }
+
+      renderAnalytics(data);
+    } catch (e) {
+      setError('analyticsError', 'Ошибка сети: ' + e.message);
+    } finally {
+      btn.disabled = false;
+      document.getElementById('analyticsSpinner').classList.remove('show');
+    }
+  }
+
+  function renderAnalytics(d) {
+    document.getElementById('totalClicks').textContent = d.total_clicks ?? 0;
+    document.getElementById('totalAgents').textContent = d.unique_user_agents ?? 0;
+
+    const origEl = document.getElementById('origLink');
+    origEl.href = d.original_url;
+    origEl.textContent = d.original_url;
+
+    renderBarTable('dayTable',   d.clicks_by_day   || [], r => r.date,  r => r.count);
+    renderBarTable('monthTable', d.clicks_by_month || [], r => r.month, r => r.count);
+    renderUATable ('uaTable',    d.top_user_agents || []);
+
+    document.getElementById('analyticsResult').style.display = 'block';
+  }
+
+  function renderBarTable(tbodyId, rows, labelFn, countFn) {
+    const tbody = document.getElementById(tbodyId);
+    tbody.innerHTML = '';
+    if (!rows.length) {
+      tbody.innerHTML = '<tr><td colspan="2" style="color:var(--muted)">Нет данных</td></tr>';
+      return;
+    }
+    const max = Math.max(...rows.map(countFn), 1);
+    rows.forEach(r => {
+      const pct = Math.max(4, Math.round((countFn(r) / max) * 100));
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>${labelFn(r)}</td>
+        <td>
+          <div class="bar-wrap">
+            <div class="bar" style="width:${pct}%"></div>
+            <span class="bar-count">${countFn(r)}</span>
+          </div>
+        </td>`;
+      tbody.appendChild(tr);
+    });
+  }
+
+  function renderUATable(tbodyId, rows) {
+    const tbody = document.getElementById(tbodyId);
+    tbody.innerHTML = '';
+    if (!rows.length) {
+      tbody.innerHTML = '<tr><td colspan="2" style="color:var(--muted)">Нет данных</td></tr>';
+      return;
+    }
+    rows.forEach(r => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td style="word-break:break-all">${esc(r.user_agent)}</td><td>${r.count}</td>`;
+      tbody.appendChild(tr);
+    });
+  }
+
+  function esc(s) {
+    return String(s)
+      .replace(/&/g,'&amp;')
+      .replace(/</g,'&lt;')
+      .replace(/>/g,'&gt;');
+  }
+
+  document.getElementById('longUrl').addEventListener('keydown', e => { if (e.key==='Enter') shorten(); });
+  document.getElementById('alias').addEventListener('keydown', e => { if (e.key==='Enter') shorten(); });
+  document.getElementById('analyticsCode').addEventListener('keydown', e => { if (e.key==='Enter') loadAnalytics(); });
+</script>
+</body>
+</html>
